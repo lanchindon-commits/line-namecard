@@ -27,7 +27,8 @@ const SB_KEY  = "sb_publishable_AYWfHD9vBAVk4Fv1tcuEVw_RTPM71RQ";
 /* 名片資料放在 Supabase 的 business_cards 表，一人一筆；網址用 ?id=xxx 分人 */
 /* ========================================== */
 
-let C = null;
+let C = null, CARD_ID = null;
+const askUri = key => "https://liff.line.me/"+LIFF_ID+"?id="+encodeURIComponent(CARD_ID)+"&ask="+encodeURIComponent(key);
 async function loadCard(id){
   const r = await fetch(SB_URL+"/rest/v1/business_cards?select=data&id=eq."+encodeURIComponent(id),
     {headers:{apikey:SB_KEY, Authorization:"Bearer "+SB_KEY}});
@@ -38,7 +39,7 @@ async function loadCard(id){
 }
 
 const btnBox = (buttons, color) => {
-  const list = (buttons||[]).filter(b => b && b.label && b.uri);
+  const list = (buttons||[]).map(b => b && b.ask ? Object.assign({}, b, {uri: askUri(b.ask)}) : b).filter(b => b && b.label && b.uri);
   if (!list.length) return undefined;
   return {type:"box",layout:"vertical",spacing:"sm",contents:list.map((b,i)=>({
     type:"button",style:i===0?"primary":"secondary",height:"sm",
@@ -132,8 +133,11 @@ const $btn = document.getElementById("share"), $msg = document.getElementById("m
 
 liff.init({ liffId: LIFF_ID }).then(async () => {
   if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
-  const id = new URLSearchParams(location.search).get("id") || "chen";
-  C = await loadCard(id);
+  const q = new URLSearchParams(location.search);
+  CARD_ID = q.get("id") || "chen";
+  C = await loadCard(CARD_ID);
+  const ask = q.get("ask");
+  if (ask && C.asks && C.asks[ask]) { showAsk(C.asks[ask]); return; }
   document.getElementById("title").textContent = "分享 " + C.name + " 的名片";
   if (!liff.isApiAvailable("shareTargetPicker")) {
     $btn.textContent = "請在 LINE 裡開啟";
@@ -148,6 +152,45 @@ liff.init({ liffId: LIFF_ID }).then(async () => {
     } catch (e) { $msg.textContent = "傳送失敗：" + e.message; }
   };
 }).catch(e => { $btn.textContent = "載入失敗"; $msg.textContent = e.message; });
+
+/* 詢問表單：按名片上的按鈕 → 勾選 → 用自己的 LINE 把固定格式訊息送到目前聊天室 */
+function showAsk(a){
+  const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  document.querySelector("p").remove();
+  document.getElementById("title").textContent = a.title;
+  const box = document.createElement("div");
+  box.style.cssText = "text-align:left;max-width:360px;margin:0 auto 16px";
+  box.innerHTML = (a.groups||[]).map((g,gi)=>`
+    <div style="background:#fff;border-radius:12px;padding:12px 14px;margin:10px 0">
+      <div style="font-weight:bold;margin-bottom:6px">${esc(g.label)}${g.multi?"（可複選）":""}</div>
+      ${g.options.map(o=>`<label style="display:block;padding:7px 0;font-size:16px">
+        <input type="${g.multi?"checkbox":"radio"}" name="g${gi}" value="${esc(o)}" style="transform:scale(1.3);margin-right:8px">${esc(o)}</label>`).join("")}
+    </div>`).join("") + (a.note ? `<div style="background:#fff;border-radius:12px;padding:12px 14px;margin:10px 0">
+      <div style="font-weight:bold;margin-bottom:6px">${esc(a.note)}</div>
+      <input id="askNote" style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px"></div>` : "");
+  $btn.parentNode.insertBefore(box, $btn);
+  $btn.disabled = false; $btn.textContent = "送出詢問";
+  $btn.onclick = async () => {
+    const lines = [a.greeting];
+    (a.groups||[]).forEach((g,gi)=>{
+      const v=[...document.querySelectorAll(`input[name=g${gi}]:checked`)].map(i=>i.value);
+      if (v.length) lines.push("・"+g.label+"："+v.join("、"));
+    });
+    const n = document.getElementById("askNote");
+    if (n && n.value.trim()) lines.push("・"+a.note+"："+n.value.trim());
+    const text = lines.join("\n");
+    try {
+      const ctx = liff.getContext();
+      if (ctx && ["utou","group","room"].includes(ctx.type) && liff.isApiAvailable && liff.getContext()) {
+        await liff.sendMessages([{type:"text",text}]);
+        $msg.textContent = "已送出 ✅"; setTimeout(()=>liff.closeWindow(), 800);
+      } else {
+        const res = await liff.shareTargetPicker([{type:"text",text}]);
+        $msg.textContent = res ? "已送出 ✅" : "已取消";
+      }
+    } catch (e) { $msg.textContent = "送出失敗：" + e.message; }
+  };
+}
 </script>
 </body>
 </html>

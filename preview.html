@@ -16,7 +16,7 @@ const id=new URLSearchParams(location.search).get("id")||"demo";
 const e=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 fetch(SB_URL+"/rest/v1/business_cards?select=data&id=eq."+encodeURIComponent(id),{headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY}})
 .then(r=>r.json()).then(rows=>{const C=rows[0].data,col=C.color||"#1F3A68";
-const ft=bs=>(bs||[]).filter(b=>b.label&&b.uri).length?'<div class="ft">'+bs.map((b,i)=>`<a class="${i?"":"p"}" style="${i?"":"background:"+col}">${e(b.label)}</a>`).join("")+'</div>':"";
+const ft=bs=>(bs||[]).filter(b=>b.label&&(b.uri||b.ask)).length?'<div class="ft">'+bs.map((b,i)=>`<a class="${i?"":"p"}" style="${i?"":"background:"+col}">${e(b.label)}</a>`).join("")+'</div>':"";
 document.getElementById("r").innerHTML=C.pages.map(p=>{
  if(p.type==="profile")return `<div class="b"><img class="hero" src="${e(p.image)}"><div class="bd"><div class="n" style="color:${col}">${e(p.name)}</div><div class="t">${e(p.title)}</div><div class="o">${e(p.org)}</div>${p.tagline?"<p><b>「"+e(p.tagline)+"」</b></p>":""}</div>${ft(p.buttons)}</div>`;
  if(p.type==="list")return `<div class="b"><div class="hd" style="background:${p.headerColor||col}"><h3>${e(p.title)}</h3>${p.subtitle?"<p>"+e(p.subtitle)+"</p>":""}</div><div class="bd">${p.items.map(s=>`<div class="it"><span style="font-size:22px">${e(s[0])}</span><div><b>${e(s[1])}</b>${s[2]?"<small>"+e(s[2])+"</small>":""}</div></div>`).join("")}</div>${ft(p.buttons)}</div>`;
