@@ -154,7 +154,29 @@ liff.init({ liffId: LIFF_ID }).then(async () => {
 }).catch(e => { $btn.textContent = "載入失敗"; $msg.textContent = e.message; });
 
 /* 詢問表單：按名片上的按鈕 → 勾選 → 用自己的 LINE 把固定格式訊息送到目前聊天室 */
+async function sendText(text){
+  const ctx = liff.getContext();
+  if (ctx && ["utou","group","room"].includes(ctx.type)) {
+    await liff.sendMessages([{type:"text",text}]);
+    $msg.textContent = "已送出 ✅"; setTimeout(()=>liff.closeWindow(), 600);
+  } else {
+    const res = await liff.shareTargetPicker([{type:"text",text}]);
+    $msg.textContent = res ? "已送出 ✅" : "已取消";
+  }
+}
 function showAsk(a){
+  /* 沒有選項：一按就直接送出預設文字 */
+  if (!(a.groups||[]).length && !a.note) {
+    document.querySelector("p").remove();
+    document.getElementById("title").textContent = a.title || "傳送中";
+    $btn.textContent = "傳送中…";
+    sendText(a.greeting).catch(e => {
+      $msg.textContent = "送出失敗：" + e.message;
+      $btn.disabled = false; $btn.textContent = "再試一次";
+      $btn.onclick = () => sendText(a.greeting).catch(err => $msg.textContent = "送出失敗：" + err.message);
+    });
+    return;
+  }
   const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   document.querySelector("p").remove();
   document.getElementById("title").textContent = a.title;
@@ -180,14 +202,7 @@ function showAsk(a){
     if (n && n.value.trim()) lines.push("・"+a.note+"："+n.value.trim());
     const text = lines.join("\n");
     try {
-      const ctx = liff.getContext();
-      if (ctx && ["utou","group","room"].includes(ctx.type) && liff.isApiAvailable && liff.getContext()) {
-        await liff.sendMessages([{type:"text",text}]);
-        $msg.textContent = "已送出 ✅"; setTimeout(()=>liff.closeWindow(), 800);
-      } else {
-        const res = await liff.shareTargetPicker([{type:"text",text}]);
-        $msg.textContent = res ? "已送出 ✅" : "已取消";
-      }
+      await sendText(text);
     } catch (e) { $msg.textContent = "送出失敗：" + e.message; }
   };
 }
