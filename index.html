@@ -66,14 +66,14 @@ const PAGE = {
   list(p, color){
     return {type:"bubble",size:"mega",
       header:{type:"box",layout:"vertical",backgroundColor:p.headerColor||color,paddingAll:"20px",contents:compact([
-        txt(p.title,{color:"#ffffff",weight:"bold",size:"xl"}),
+        txt(p.title,{color:"#ffffff",weight:"bold",size:"xxl"}),
         txt(p.subtitle,{color:"#ffffffcc",size:"sm"})
       ])},
       body:{type:"box",layout:"vertical",spacing:"lg",contents:(p.items||[]).map(s=>({
         type:"box",layout:"horizontal",spacing:"md",contents:compact([
           s[0] ? {type:"text",text:s[0],size:"xl",flex:0} : null,
           {type:"box",layout:"vertical",contents:compact([
-            txt(s[1],{weight:"bold",size:"md"}), txt(s[2],{size:"xs",color:"#888888"})
+            txt(s[1],{weight:"bold",size:"lg"}), txt(s[2],{size:"sm",color:"#666666"})
           ])}
         ])
       }))},
@@ -82,18 +82,18 @@ const PAGE = {
   stats(p, color){
     return {type:"bubble",size:"mega",
       header:{type:"box",layout:"vertical",backgroundColor:p.headerColor||color,paddingAll:"20px",contents:compact([
-        txt(p.title,{color:"#ffffff",weight:"bold",size:"xl"}),
+        txt(p.title,{color:"#ffffff",weight:"bold",size:"xxl"}),
         txt(p.subtitle,{color:"#ffffffcc",size:"sm"})
       ])},
       body:{type:"box",layout:"vertical",spacing:"lg",contents:compact([
         {type:"box",layout:"horizontal",contents:(p.stats||[]).map(s=>({
           type:"box",layout:"vertical",contents:compact([
-            txt(s[0],{weight:"bold",size:"lg",color,align:"center"}),
-            txt(s[1],{size:"xs",color:"#888888",align:"center"})
+            txt(s[0],{weight:"bold",size:"xxl",color,align:"center"}),
+            txt(s[1],{size:"sm",color:"#666666",align:"center"})
           ])
         }))},
         (p.lines||[]).length ? {type:"separator"} : null,
-        ...(p.lines||[]).map(t=>txt(t,{size:"sm",color:"#555555"}))
+        ...(p.lines||[]).map(t=>txt(t,{size:"md",color:"#444444"}))
       ])},
       footer:btnBox(p.buttons,color)};
   },
@@ -101,8 +101,8 @@ const PAGE = {
     if (p.image) return {type:"bubble",size:"mega",
       hero:{type:"image",url:p.image,size:"full",aspectRatio:p.ratio||"3:2",aspectMode:"cover"},
       body:{type:"box",layout:"vertical",spacing:"md",paddingAll:"24px",contents:compact([
-        txt(p.title,{weight:"bold",size:"xl",color,align:"center"}),
-        ...(p.lines||[]).map(t=>txt(t,{size:"sm",color:"#555555",align:"center"}))
+        txt(p.title,{weight:"bold",size:"xxl",color,align:"center"}),
+        ...(p.lines||[]).map(t=>txt(t,{size:"md",color:"#555555",align:"center"}))
       ])},
       footer:btnBox(p.buttons,color)};
     return {type:"bubble",size:"mega",
@@ -114,12 +114,12 @@ const PAGE = {
       footer:btnBox(p.buttons,color)};
   },
   photo(p, color){
-    const lines = (p.lines||[]).map(t=>txt(t,{size:"sm",color:"#555555"}));
+    const lines = (p.lines||[]).map(t=>txt(t,{size:"md",color:"#444444"}));
     return {type:"bubble",size:"mega",
       hero:{type:"image",url:p.image,size:"full",aspectRatio:p.ratio||"3:4",aspectMode:"cover"},
       body:{type:"box",layout:"vertical",spacing:"sm",contents:compact([
         txt(p.title,{weight:"bold",size:"xl",color}),
-        txt(p.subtitle,{size:"sm",color:"#888888"}),
+        txt(p.subtitle,{size:"sm",color:"#666666"}),
         ...lines
       ])},
       footer:btnBox(p.buttons,color)};

@@ -1,28 +1,33 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>名片預覽</title><style>
+/* 模擬 LINE 聊天室裡的輪播卡片：mega 寬約 300px，同一組卡片等高，按鈕貼底 */
 body{margin:0;padding:16px;background:#8fa3bf;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif}
-.row{display:flex;gap:10px;overflow-x:auto;align-items:flex-start}
-.b{flex:0 0 260px;background:#fff;border-radius:14px;overflow:hidden}
-.hero{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
-.hd{padding:16px;color:#fff}.hd h3{margin:0;font-size:20px}.hd p{margin:4px 0 0;font-size:12px;opacity:.85}
-.bd{padding:14px}.bd .n{font-size:24px;font-weight:bold}.bd .t{color:#555}.bd .o{color:#888;font-size:13px}
-.it{display:flex;gap:10px;margin:10px 0;align-items:center}.it b{display:block}.it small{color:#888;display:block;font-size:12px}
-.ft{padding:0 14px 14px}.ft a{display:block;text-align:center;padding:9px;border-radius:8px;margin-top:6px;text-decoration:none;font-size:14px;background:#eee;color:#333}
-.ft a.p{color:#fff}
+.row{display:flex;gap:9px;overflow-x:auto;align-items:stretch}
+.b{flex:0 0 300px;background:#fff;border-radius:17px;overflow:hidden;display:flex;flex-direction:column}
+.hero{width:100%;object-fit:cover;display:block}
+.hd{padding:20px;color:#fff}.hd h3{margin:0;font-size:29px}.hd p{margin:4px 0 0;font-size:14px;opacity:.85}
+.bd{padding:20px;flex:1}.ft{padding:0 20px 20px;margin-top:auto}
+.ft a{display:block;text-align:center;padding:10px;border-radius:7px;margin-top:8px;font-size:15px;color:#fff}
+.xxl{font-size:29px}.xl{font-size:22px}.lg{font-size:19px}.md{font-size:16px}.sm{font-size:14px}
+.it{display:flex;gap:12px;margin:12px 0;align-items:center}
+p{margin:6px 0}
 </style></head><body><div class="row" id="r">載入中…</div>
 <script>
 const SB_URL="https://hxzdmosganinyhtrswlj.supabase.co",SB_KEY="sb_publishable_AYWfHD9vBAVk4Fv1tcuEVw_RTPM71RQ";
 const id=new URLSearchParams(location.search).get("id")||"demo";
 const e=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ar=r=>(r||"3:4").replace(":","/");
 fetch(SB_URL+"/rest/v1/business_cards?select=data&id=eq."+encodeURIComponent(id),{headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY}})
 .then(r=>r.json()).then(rows=>{const C=rows[0].data,col=C.color||"#1F3A68";
-const ft=bs=>(bs||[]).filter(b=>b.label&&(b.uri||b.ask)).length?'<div class="ft">'+bs.map((b,i)=>`<a class="${i?"":"p"}" style="${i?"":"background:"+col}">${e(b.label)}</a>`).join("")+'</div>':"";
+const ft=bs=>{bs=(bs||[]).filter(b=>b.label&&(b.uri||b.ask));return bs.length?'<div class="ft">'+bs.map(b=>`<a style="background:${col}">${e(b.label)}</a>`).join("")+'</div>':""};
+const L=(arr,cls,c)=>(arr||[]).map(t=>`<p class="${cls}" style="color:${c}">${e(t)}</p>`).join("");
+const hd=p=>`<div class="hd" style="background:${p.headerColor||col}"><h3>${e(p.title)}</h3>${p.subtitle?"<p>"+e(p.subtitle)+"</p>":""}</div>`;
 document.getElementById("r").innerHTML=C.pages.map(p=>{
- if(p.type==="profile")return `<div class="b"><img class="hero" src="${e(p.image)}"><div class="bd"><div class="n" style="color:${col}">${e(p.name)}</div><div class="t">${e(p.title)}</div><div class="o">${e(p.org)}</div>${p.tagline?"<p><b>「"+e(p.tagline)+"」</b></p>":""}</div>${ft(p.buttons)}</div>`;
- if(p.type==="list")return `<div class="b"><div class="hd" style="background:${p.headerColor||col}"><h3>${e(p.title)}</h3>${p.subtitle?"<p>"+e(p.subtitle)+"</p>":""}</div><div class="bd">${p.items.map(s=>`<div class="it"><span style="font-size:22px">${e(s[0])}</span><div><b>${e(s[1])}</b>${s[2]?"<small>"+e(s[2])+"</small>":""}</div></div>`).join("")}</div>${ft(p.buttons)}</div>`;
- if(p.type==="stats")return `<div class="b"><div class="hd" style="background:${p.headerColor||col}"><h3>${e(p.title)}</h3>${p.subtitle?"<p>"+e(p.subtitle)+"</p>":""}</div><div class="bd"><div style="display:flex">${p.stats.map(s=>`<div style="flex:1;text-align:center"><div style="font-size:17px;font-weight:bold;color:${col}">${e(s[0])}</div><small style="color:#888">${e(s[1])}</small></div>`).join("")}</div>${(p.lines||[]).map(t=>"<p class='t' style='font-size:13px'>"+e(t)+"</p>").join("")}</div>${ft(p.buttons)}</div>`;
- if(p.type==="cta"&&p.image)return `<div class="b"><img src="${e(p.image)}" style="width:100%;aspect-ratio:3/2;object-fit:cover;display:block"><div style="text-align:center;padding:18px"><h3 style="margin:0;color:${col}">${e(p.title)}</h3>${(p.lines||[]).map(t=>"<p class='t'>"+e(t)+"</p>").join("")}</div>${ft(p.buttons)}</div>`;
- if(p.type==="cta")return `<div class="b"><div style="background:${p.bg||col};color:#fff;text-align:center;padding:40px 20px">${p.icon?"<div style='font-size:48px'>"+e(p.icon)+"</div>":""}<h3 style="margin:10px 0">${e(p.title)}</h3>${(p.lines||[]).map(t=>"<p style='font-size:13px;opacity:.85;margin:4px 0'>"+e(t)+"</p>").join("")}</div>${ft(p.buttons)}</div>`;
- return `<div class="b"><img class="hero" src="${e(p.image)}"><div class="bd"><div style="font-size:19px;font-weight:bold;color:${col}">${e(p.title)}</div>${p.subtitle?"<div class='o'>"+e(p.subtitle)+"</div>":""}${(p.lines||[]).map(t=>"<p class='t'>"+e(t)+"</p>").join("")}</div>${ft(p.buttons)}</div>`;
+ if(p.type==="profile")return `<div class="b"><img class="hero" style="aspect-ratio:${ar(p.ratio)}" src="${e(p.image)}"><div class="bd"><div class="xxl" style="font-weight:bold;color:${col}">${e(p.name)}</div><div class="md" style="color:#555">${e(p.title)}</div><div class="sm" style="color:#888">${e(p.org)}</div>${p.tagline?`<hr style="border:0;border-top:1px solid #ddd;margin:12px 0"><div class="md" style="font-weight:bold">「${e(p.tagline)}」</div>`:""}</div>${ft(p.buttons)}</div>`;
+ if(p.type==="list")return `<div class="b">${hd(p)}<div class="bd">${p.items.map(s=>`<div class="it"><span class="xl">${e(s[0])}</span><div><div class="lg" style="font-weight:bold">${e(s[1])}</div>${s[2]?`<div class="sm" style="color:#666">${e(s[2])}</div>`:""}</div></div>`).join("")}</div>${ft(p.buttons)}</div>`;
+ if(p.type==="stats")return `<div class="b">${hd(p)}<div class="bd"><div style="display:flex">${p.stats.map(s=>`<div style="flex:1;text-align:center"><div class="xxl" style="font-weight:bold;color:${col}">${e(s[0])}</div><div class="sm" style="color:#666">${e(s[1])}</div></div>`).join("")}</div>${(p.lines||[]).length?'<hr style="border:0;border-top:1px solid #ddd;margin:14px 0">':""}${L(p.lines,"md","#444")}</div>${ft(p.buttons)}</div>`;
+ if(p.type==="cta"&&p.image)return `<div class="b"><img class="hero" style="aspect-ratio:${ar(p.ratio)}" src="${e(p.image)}"><div class="bd" style="text-align:center"><div class="xxl" style="font-weight:bold;color:${col}">${e(p.title)}</div>${L(p.lines,"md","#555")}</div>${ft(p.buttons)}</div>`;
+ if(p.type==="cta")return `<div class="b"><div class="bd" style="background:${p.bg||col};color:#fff;text-align:center">${p.icon?`<div style="font-size:60px">${e(p.icon)}</div>`:""}<div class="xl" style="font-weight:bold">${e(p.title)}</div>${L(p.lines,"sm","#fffc")}</div>${ft(p.buttons)}</div>`;
+ return `<div class="b"><img class="hero" style="aspect-ratio:${ar(p.ratio)}" src="${e(p.image)}"><div class="bd"><div class="xl" style="font-weight:bold;color:${col}">${e(p.title)}</div>${p.subtitle?`<div class="sm" style="color:#666">${e(p.subtitle)}</div>`:""}${L(p.lines,"md","#444")}</div>${ft(p.buttons)}</div>`;
 }).join("")});
 </script></body></html>
