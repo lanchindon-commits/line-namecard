@@ -78,6 +78,33 @@ const PAGE = {
       }))},
       footer:btnBox(p.buttons,color)};
   },
+  stats(p, color){
+    return {type:"bubble",size:"mega",
+      header:{type:"box",layout:"vertical",backgroundColor:p.headerColor||color,paddingAll:"20px",contents:compact([
+        txt(p.title,{color:"#ffffff",weight:"bold",size:"xl"}),
+        txt(p.subtitle,{color:"#ffffffcc",size:"sm"})
+      ])},
+      body:{type:"box",layout:"vertical",spacing:"lg",contents:compact([
+        {type:"box",layout:"horizontal",contents:(p.stats||[]).map(s=>({
+          type:"box",layout:"vertical",contents:compact([
+            txt(s[0],{weight:"bold",size:"lg",color,align:"center"}),
+            txt(s[1],{size:"xs",color:"#888888",align:"center"})
+          ])
+        }))},
+        (p.lines||[]).length ? {type:"separator"} : null,
+        ...(p.lines||[]).map(t=>txt(t,{size:"sm",color:"#555555"}))
+      ])},
+      footer:btnBox(p.buttons,color)};
+  },
+  cta(p, color){
+    return {type:"bubble",size:"mega",
+      body:{type:"box",layout:"vertical",spacing:"md",justifyContent:"center",paddingAll:"28px",backgroundColor:p.bg||color,contents:compact([
+        txt(p.icon,{size:"5xl",align:"center"}),
+        txt(p.title,{weight:"bold",size:"xl",color:"#ffffff",align:"center"}),
+        ...(p.lines||[]).map(t=>txt(t,{size:"sm",color:"#ffffffcc",align:"center"}))
+      ])},
+      footer:btnBox(p.buttons,color)};
+  },
   photo(p, color){
     const lines = (p.lines||[]).map(t=>txt(t,{size:"sm",color:"#555555"}));
     return {type:"bubble",size:"mega",
