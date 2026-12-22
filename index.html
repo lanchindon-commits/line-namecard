@@ -86,12 +86,12 @@ const PAGE = {
         txt(p.subtitle,{color:"#ffffffcc",size:"sm"})
       ])},
       body:{type:"box",layout:"vertical",spacing:"lg",contents:compact([
-        {type:"box",layout:"horizontal",contents:(p.stats||[]).map(s=>({
-          type:"box",layout:"vertical",contents:compact([
-            txt(s[0],{weight:"bold",size:"xxl",color,align:"center"}),
-            txt(s[1],{size:"sm",color:"#666666",align:"center"})
+        ...(p.stats||[]).map(s=>({
+          type:"box",layout:"baseline",spacing:"md",contents:compact([
+            txt(s[0],{weight:"bold",size:"xxl",color,flex:0,wrap:false}),
+            txt(s[1],{size:"md",color:"#666666"})
           ])
-        }))},
+        })),
         (p.lines||[]).length ? {type:"separator"} : null,
         ...(p.lines||[]).map(t=>txt(t,{size:"md",color:"#444444"}))
       ])},
@@ -101,7 +101,7 @@ const PAGE = {
     if (p.image) return {type:"bubble",size:"mega",
       hero:{type:"image",url:p.image,size:"full",aspectRatio:p.ratio||"3:2",aspectMode:"cover"},
       body:{type:"box",layout:"vertical",spacing:"md",paddingAll:"24px",contents:compact([
-        txt(p.title,{weight:"bold",size:"xxl",color,align:"center"}),
+        txt(p.title,{weight:"bold",size:"xl",color,align:"center"}),
         ...(p.lines||[]).map(t=>txt(t,{size:"md",color:"#555555",align:"center"}))
       ])},
       footer:btnBox(p.buttons,color)};
