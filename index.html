@@ -37,95 +37,68 @@ async function loadCard(id){
   return rows[0].data;
 }
 
-const btn = (label, uri, primary) => ({
-  type: "button", style: primary ? "primary" : "secondary", height: "sm",
-  color: primary ? C.color : undefined,
-  action: { type: "uri", label, uri }
-});
-const clean = o => JSON.parse(JSON.stringify(o)); // 移除 undefined
+const btnBox = (buttons, color) => {
+  const list = (buttons||[]).filter(b => b && b.label && b.uri);
+  if (!list.length) return undefined;
+  return {type:"box",layout:"vertical",spacing:"sm",contents:list.map((b,i)=>({
+    type:"button",style:i===0?"primary":"secondary",height:"sm",
+    color:i===0?color:undefined,action:{type:"uri",label:b.label.slice(0,40),uri:b.uri}
+  }))};
+};
+const txt = (text, extra) => text ? Object.assign({type:"text",text:String(text),wrap:true}, extra) : null;
+const compact = arr => arr.filter(Boolean);
 
-function bubbleIntro(){
-  return {
-    type:"bubble", size:"mega",
-    hero:{type:"image",url:C.photo,size:"full",aspectRatio:"1:1",aspectMode:"cover"},
-    body:{type:"box",layout:"vertical",spacing:"sm",contents:[
-      {type:"text",text:C.name,weight:"bold",size:"xxl",color:C.color},
-      {type:"text",text:C.title,size:"md",color:"#555555"},
-      {type:"text",text:C.company,size:"sm",color:"#888888"},
-      {type:"separator",margin:"md"},
-      {type:"text",text:"「"+C.slogan+"」",size:"md",wrap:true,margin:"md",weight:"bold"}
-    ]},
-    footer:{type:"box",layout:"vertical",spacing:"sm",contents:[
-      btn("📞 打電話給我","tel:"+C.phone,true),
-      btn("💬 加我 LINE",C.lineUrl,false)
-    ]}
-  };
-}
-
-function bubbleServices(){
-  return {
-    type:"bubble", size:"mega",
-    header:{type:"box",layout:"vertical",backgroundColor:C.color,paddingAll:"20px",contents:[
-      {type:"text",text:"我能幫你什麼",color:"#ffffff",weight:"bold",size:"xl"},
-      {type:"text",text:"保障規劃一站搞定",color:"#ffffffcc",size:"sm"}
-    ]},
-    body:{type:"box",layout:"vertical",spacing:"lg",contents:C.services.map(s=>({
-      type:"box",layout:"horizontal",spacing:"md",contents:[
-        {type:"text",text:s[0],size:"xl",flex:0},
-        {type:"box",layout:"vertical",contents:[
-          {type:"text",text:s[1],weight:"bold",size:"md"},
-          {type:"text",text:s[2],size:"xs",color:"#888888",wrap:true}
-        ]}
-      ]
-    }))},
-    footer:{type:"box",layout:"vertical",contents:[btn("想了解哪一項？問我",C.lineUrl,true)]}
-  };
-}
-
-function bubbleWhy(){
-  return {
-    type:"bubble", size:"mega",
-    header:{type:"box",layout:"vertical",backgroundColor:C.color,paddingAll:"20px",contents:[
-      {type:"text",text:"為什麼找我",color:"#ffffff",weight:"bold",size:"xl"}
-    ]},
-    body:{type:"box",layout:"vertical",spacing:"lg",contents:[
-      {type:"box",layout:"horizontal",contents:C.why.map(w=>({
-        type:"box",layout:"vertical",contents:[
-          {type:"text",text:w[0],weight:"bold",size:"xl",color:C.color,align:"center"},
-          {type:"text",text:w[1],size:"xs",color:"#888888",align:"center"}
-        ]
+/* 頁面類型：profile（個人介紹）、list（條列服務）、photo（大圖＋標題） */
+const PAGE = {
+  profile(p, color){
+    return {type:"bubble",size:"mega",
+      hero:{type:"image",url:p.image,size:"full",aspectRatio:p.ratio||"3:4",aspectMode:"cover"},
+      body:{type:"box",layout:"vertical",spacing:"sm",contents:compact([
+        txt(p.name,{weight:"bold",size:"xxl",color}),
+        txt(p.title,{size:"md",color:"#555555"}),
+        txt(p.org,{size:"sm",color:"#888888"}),
+        p.tagline ? {type:"separator",margin:"md"} : null,
+        txt(p.tagline && "「"+p.tagline+"」",{size:"md",margin:"md",weight:"bold"})
+      ])},
+      footer:btnBox(p.buttons,color)};
+  },
+  list(p, color){
+    return {type:"bubble",size:"mega",
+      header:{type:"box",layout:"vertical",backgroundColor:p.headerColor||color,paddingAll:"20px",contents:compact([
+        txt(p.title,{color:"#ffffff",weight:"bold",size:"xl"}),
+        txt(p.subtitle,{color:"#ffffffcc",size:"sm"})
+      ])},
+      body:{type:"box",layout:"vertical",spacing:"lg",contents:(p.items||[]).map(s=>({
+        type:"box",layout:"horizontal",spacing:"md",contents:compact([
+          s[0] ? {type:"text",text:s[0],size:"xl",flex:0} : null,
+          {type:"box",layout:"vertical",contents:compact([
+            txt(s[1],{weight:"bold",size:"md"}), txt(s[2],{size:"xs",color:"#888888"})
+          ])}
+        ])
       }))},
-      {type:"separator"},
-      {type:"text",text:"專業證照",weight:"bold",size:"sm"},
-      {type:"text",text:C.certs,size:"sm",color:"#555555",wrap:true},
-      {type:"text",text:"不推銷、先聽你的需求，再給建議。",size:"sm",wrap:true,color:"#555555"}
-    ]}
-  };
-}
-
-function bubbleCheckup(){
-  return {
-    type:"bubble", size:"mega",
-    header:{type:"box",layout:"vertical",backgroundColor:"#F5A623",paddingAll:"20px",contents:[
-      {type:"text",text:"免費保單健檢",color:"#ffffff",weight:"bold",size:"xl"},
-      {type:"text",text:"把家裡的保單拿出來，我幫你看",color:"#ffffffdd",size:"sm",wrap:true}
-    ]},
-    body:{type:"box",layout:"vertical",spacing:"md",contents:C.checkup.map(t=>({
-      type:"text",text:"✅ "+t,size:"md",wrap:true
-    }))},
-    footer:{type:"box",layout:"vertical",spacing:"sm",contents:[
-      btn("📅 預約健檢",C.bookUrl,true),
-      btn("📞 直接來電","tel:"+C.phone,false)
-    ]}
-  };
-}
+      footer:btnBox(p.buttons,color)};
+  },
+  photo(p, color){
+    const lines = (p.lines||[]).map(t=>txt(t,{size:"sm",color:"#555555"}));
+    return {type:"bubble",size:"mega",
+      hero:{type:"image",url:p.image,size:"full",aspectRatio:p.ratio||"3:4",aspectMode:"cover"},
+      body:{type:"box",layout:"vertical",spacing:"sm",contents:compact([
+        txt(p.title,{weight:"bold",size:"xl",color}),
+        txt(p.subtitle,{size:"sm",color:"#888888"}),
+        ...lines
+      ])},
+      footer:btnBox(p.buttons,color)};
+  }
+};
 
 function buildMessage(){
-  return clean({
+  const color = C.color || "#1F3A68";
+  const bubbles = (C.pages||[]).slice(0,12).map(p => PAGE[p.type](p, color));
+  return JSON.parse(JSON.stringify({
     type:"flex",
-    altText: C.name+"｜"+C.title+" 的名片",
-    contents:{type:"carousel",contents:[bubbleIntro(),bubbleServices(),bubbleWhy(),bubbleCheckup()]}
-  });
+    altText: C.altText || (C.name + " 的名片"),
+    contents:{type:"carousel",contents:bubbles}
+  }));
 }
 
 const $btn = document.getElementById("share"), $msg = document.getElementById("msg");
