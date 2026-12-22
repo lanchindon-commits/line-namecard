@@ -27,7 +27,7 @@ const SB_KEY  = "sb_publishable_AYWfHD9vBAVk4Fv1tcuEVw_RTPM71RQ";
 /* 名片資料放在 Supabase 的 business_cards 表，一人一筆；網址用 ?id=xxx 分人 */
 /* ========================================== */
 
-let C = null, CARD_ID = null;
+let C = null, CARD_ID = null, MODE = null;
 const askUri = key => "https://liff.line.me/"+LIFF_ID+"?id="+encodeURIComponent(CARD_ID)+"&ask="+encodeURIComponent(key);
 async function loadCard(id){
   const r = await fetch(SB_URL+"/rest/v1/business_cards?select=data&id=eq."+encodeURIComponent(id),
@@ -126,6 +126,20 @@ const PAGE = {
   }
 };
 
+/* 精簡小卡（像 LINE 分享聯絡人）：圓形頭像＋姓名＋按鈕 */
+function buildMini(){
+  const m = C.mini || {}, color = C.color || "#1F3A68";
+  const bubble = {type:"bubble",size:"kilo",
+    body:{type:"box",layout:"vertical",spacing:"md",paddingAll:"20px",alignItems:"center",contents:compact([
+      m.avatar ? {type:"box",layout:"vertical",width:"96px",height:"96px",cornerRadius:"48px",
+        contents:[{type:"image",url:m.avatar,size:"full",aspectRatio:"1:1",aspectMode:"cover"}]} : null,
+      txt(m.name || C.name,{weight:"bold",size:"xl",align:"center",color:"#111111"}),
+      txt(m.title,{size:"sm",align:"center",color:"#666666"})
+    ])},
+    footer:btnBox(m.buttons,color)};
+  return JSON.parse(JSON.stringify({type:"flex",altText:(m.name||C.name)+" 的名片",contents:bubble}));
+}
+
 function buildMessage(){
   const color = C.color || "#1F3A68";
   const bubbles = (C.pages||[]).slice(0,12).map(p => PAGE[p.type](p, color));
@@ -143,6 +157,7 @@ liff.init({ liffId: LIFF_ID }).then(async () => {
   const q = new URLSearchParams(location.search);
   CARD_ID = q.get("id") || "chen";
   C = await loadCard(CARD_ID);
+  MODE = q.get("mode");
   const ask = q.get("ask");
   if (ask && C.asks && C.asks[ask]) { showAsk(C.asks[ask]); return; }
   document.getElementById("title").textContent = "分享 " + C.name + " 的名片";
@@ -154,7 +169,7 @@ liff.init({ liffId: LIFF_ID }).then(async () => {
   $btn.disabled = false; $btn.textContent = "選擇好友並傳送";
   $btn.onclick = async () => {
     try {
-      const res = await liff.shareTargetPicker([buildMessage()]);
+      const res = await liff.shareTargetPicker([MODE === "mini" && C.mini ? buildMini() : buildMessage()]);
       $msg.textContent = res ? "已送出 ✅" : "已取消";
     } catch (e) { $msg.textContent = "傳送失敗：" + e.message; }
   };
