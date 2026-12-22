@@ -21,7 +21,7 @@
 
 <script>
 /* ================== 設定 ================== */
-const LIFF_ID = "請填入你的LIFF_ID";   // 例如 2001234567-AbCdEfGh
+const LIFF_ID = "2013360912-qxw0LPjh";
 const SB_URL  = "https://hxzdmosganinyhtrswlj.supabase.co";
 const SB_KEY  = "sb_publishable_AYWfHD9vBAVk4Fv1tcuEVw_RTPM71RQ";
 /* 名片資料放在 Supabase 的 business_cards 表，一人一筆；網址用 ?id=xxx 分人 */
@@ -105,7 +105,7 @@ const $btn = document.getElementById("share"), $msg = document.getElementById("m
 
 liff.init({ liffId: LIFF_ID }).then(async () => {
   if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
-  const id = new URLSearchParams(location.search).get("id") || "demo";
+  const id = new URLSearchParams(location.search).get("id") || "chen";
   C = await loadCard(id);
   document.getElementById("title").textContent = "分享 " + C.name + " 的名片";
   if (!liff.isApiAvailable("shareTargetPicker")) {
