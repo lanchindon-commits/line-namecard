@@ -160,6 +160,7 @@ liff.init({ liffId: LIFF_ID }).then(async () => {
   MODE = q.get("mode");
   const ask = q.get("ask");
   if (ask && C.asks && C.asks[ask]) { showAsk(C.asks[ask]); return; }
+  if (MODE === "addfriend") { showAddFriend(); return; }
   document.getElementById("title").textContent = "分享 " + C.name + " 的名片";
   if (!liff.isApiAvailable("shareTargetPicker")) {
     $btn.textContent = "請在 LINE 裡開啟";
@@ -176,6 +177,27 @@ liff.init({ liffId: LIFF_ID }).then(async () => {
 }).catch(e => { $btn.textContent = "載入失敗"; $msg.textContent = e.message; });
 
 /* 詢問表單：按名片上的按鈕 → 勾選 → 用自己的 LINE 把固定格式訊息送到目前聊天室 */
+/* 收到小卡的人：按一下 → 把完整名片送進目前聊天室 → 打開加好友畫面 */
+function showAddFriend(){
+  const m = C.mini || {}, u = m.addFriendUrl;
+  document.querySelector("p").textContent = "按下按鈕，先加我好友，完整名片會同時傳到這個聊天室";
+  document.getElementById("title").innerHTML =
+    (m.avatar ? '<img src="'+m.avatar+'" style="width:96px;height:96px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 10px">' : "") +
+    (m.name || C.name);
+  $btn.style.background = "#06C755";
+  $btn.disabled = false; $btn.textContent = "➕ 加我好友＋收到完整名片";
+  $btn.onclick = async () => {
+    $btn.disabled = true; $btn.textContent = "處理中…";
+    try {
+      const ctx = liff.getContext();
+      if (ctx && ["utou","group","room"].includes(ctx.type)) await liff.sendMessages([buildMessage()]);
+      if (u) { liff.openWindow({ url: u, external: false }); $msg.textContent = "完整名片已傳到聊天室 ✅"; }
+      else { $msg.textContent = "完整名片已傳到聊天室 ✅（加好友連結待補）"; }
+      setTimeout(() => liff.closeWindow(), 1500);
+    } catch (e) { $msg.textContent = "失敗：" + e.message; $btn.disabled = false; $btn.textContent = "再試一次"; }
+  };
+}
+
 async function sendText(text){
   const ctx = liff.getContext();
   if (ctx && ["utou","group","room"].includes(ctx.type)) {
