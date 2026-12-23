@@ -23,6 +23,14 @@ const ft=bs=>{bs=(bs||[]).filter(b=>b.label&&(b.uri||b.ask));return bs.length?'<
 const L=(arr,cls,c)=>(arr||[]).map(t=>`<p class="${cls}" style="color:${c}">${e(t)}</p>`).join("");
 const hd=p=>`<div class="hd" style="background:${p.headerColor||col}"><h3>${e(p.title)}</h3>${p.subtitle?"<p>"+e(p.subtitle)+"</p>":""}</div>`;
 if(new URLSearchParams(location.search).get("mode")==="mini"&&C.mini){const m=C.mini;document.getElementById("r").innerHTML=`<div class="b" style="flex:0 0 260px"><div class="bd" style="text-align:center"><img src="${e(m.avatar)}" style="width:96px;height:96px;border-radius:50%;object-fit:cover"><div class="xl" style="font-weight:bold;margin-top:10px">${e(m.name||C.name)}</div><div class="sm" style="color:#666">${e(m.title)}</div></div>${ft(m.buttons)}</div>`;return;}
+if(new URLSearchParams(location.search).get("add")==="1"&&C.mini){const m=C.mini,u=m.addFriendUrl;
+ const bar=document.createElement("div");
+ bar.style.cssText="background:#fff;border-radius:17px;padding:18px;margin:0 0 14px;text-align:center;max-width:420px";
+ bar.innerHTML=`<img src="${e(m.avatar)}" style="width:72px;height:72px;border-radius:50%;object-fit:cover"><div class="lg" style="font-weight:bold;margin-top:6px">${e(m.name||C.name)}</div><div class="sm" style="color:#666">${e(m.title||"")}</div>`+
+  (u?`<a href="${e(u)}" style="display:block;margin-top:12px;padding:12px;border-radius:8px;background:#06C755;color:#fff;font-weight:bold;text-decoration:none">➕ 先加我好友</a>`
+    :`<div style="margin-top:12px;padding:12px;border-radius:8px;background:#ccc;color:#fff;font-weight:bold">➕ 先加我好友（連結待補）</div>`)+
+  `<div class="sm" style="color:#666;margin-top:10px">加完好友回到這頁，往下滑看完整名片 👇</div>`;
+ document.body.insertBefore(bar,document.getElementById("r"));}
 document.getElementById("r").innerHTML=C.pages.map(p=>{
  if(p.type==="profile")return `<div class="b"><img class="hero" style="aspect-ratio:${ar(p.ratio)}" src="${e(p.image)}"><div class="bd"><div class="xxl" style="font-weight:bold;color:${col}">${e(p.name)}</div><div class="md" style="color:#555">${e(p.title)}</div><div class="sm" style="color:#888">${e(p.org)}</div>${p.tagline?`<hr style="border:0;border-top:1px solid #ddd;margin:12px 0"><div class="md" style="font-weight:bold">「${e(p.tagline)}」</div>`:""}</div>${ft(p.buttons)}</div>`;
  if(p.type==="list")return `<div class="b">${hd(p)}<div class="bd">${p.items.map(s=>`<div class="it"><span class="xl">${e(s[0])}</span><div><div class="lg" style="font-weight:bold">${e(s[1])}</div>${s[2]?`<div class="sm" style="color:#666">${e(s[2])}</div>`:""}</div></div>`).join("")}</div>${ft(p.buttons)}</div>`;
