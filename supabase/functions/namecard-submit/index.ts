@@ -1,4 +1,4 @@
-// 電子名片客戶表單：LIFF 送出 → 驗證 LINE 登入 → 存照片 → 產生未公開的名片草稿 → 寫入收件表 → 用官方帳號 LINE 通知 LAN
+// 電子名片客戶表單：LIFF 送出 → 驗證 LINE 登入 → 存照片 → 產生未公開的名片草稿 → 寫入收件表 → 透過 Make 寄 Email 通知 LAN
 const LIFF_CHANNEL_ID = "2013360912";
 const LIFF_URL = "https://liff.line.me/2013360912-qxw0LPjh";
 const ALLOWED_ORIGIN = "https://lanchindon-commits.github.io";
@@ -8,7 +8,6 @@ const MAX_PHOTO_BYTES = 1_500_000;
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const LINE_TOKEN = Deno.env.get("LINE_CHANNEL_ACCESS_TOKEN") ?? "";
 const BASE_PRICE = 3000, ADDON_PRICE = 500; // 和 form.html 一致
 const db = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY };
 
@@ -173,6 +172,8 @@ function buildCard(f: Form, img: Record<string, string>, id: string) {
   };
 }
 
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 async function readValue(table: string, column: string, key: string): Promise<string> {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=value&${column}=eq.${key}`, { headers: db });
   return r.ok ? (await r.json())[0]?.value ?? "" : "";
@@ -180,8 +181,8 @@ async function readValue(table: string, column: string, key: string): Promise<st
 
 // 通知所有還沒通知過的收件；上次傳失敗的會在下一次一起補傳
 async function notifyPending() {
-  const to = await readValue("app_settings", "key", "namecard_notify_to");
-  if (!LINE_TOKEN || !to) return { sent: 0, failed: 0, error: "not_configured" };
+  const webhook = await readValue("app_settings", "key", "namecard_notify_webhook");
+  if (!webhook) return { sent: 0, failed: 0, error: "not_configured" };
   const table = `${SUPABASE_URL}/rest/v1/namecard_submissions`;
   const r = await fetch(`${table}?select=id,form,is_test&notified_at=is.null&order=created_at&limit=10`, { headers: db });
   if (!r.ok) return { sent: 0, failed: 0, error: "read_failed" };
@@ -197,28 +198,27 @@ async function notifyPending() {
     if (!claim.ok || !(await claim.json()).length) continue;
     const f = s.form;
     const extra = f.addons.map((a) => ADDONS[a.type].label);
-    const text = [
-      `📇 ${s.is_test ? "【測試】" : ""}有人填好電子名片資料了`,
-      "",
-      `姓名：${f.name}`,
-      `單位：${f.org} ${f.title}`,
-      `行業：${f.industry}`,
-      `電話：${f.phone}`,
-      `加購：${extra.length ? extra.join("、") : "無"}`,
-      ...(f.note ? [`其他需求：${f.note}`] : []),
-      `預估費用：${(BASE_PRICE + extra.length * ADDON_PRICE).toLocaleString("en-US")} 元`,
-      "",
-      `確認收款後，跟 Claude 說「製作 ${f.name} 的名片」。`,
-    ].join("\n");
-    const push = await fetch("https://api.line.me/v2/bot/message/push", {
+    const rows = [
+      ["姓名", f.name],
+      ["單位", `${f.org} ${f.title}`],
+      ["行業", f.industry],
+      ["電話", f.phone],
+      ["加購", extra.length ? extra.join("、") : "無"],
+      ["其他需求", f.note || "無"],
+      ["預估費用", `${(BASE_PRICE + extra.length * ADDON_PRICE).toLocaleString("en-US")} 元`],
+    ];
+    const html = `<p>有人填好電子名片資料了。</p><table cellpadding="6">${
+      rows.map(([k, v]) => `<tr><td style="color:#666">${k}</td><td><b>${esc(v)}</b></td></tr>`).join("")
+    }</table><p>確認收款後，跟 Claude 說「製作 ${esc(f.name)} 的名片」。</p>`;
+    const push = await fetch(webhook, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + LINE_TOKEN },
-      body: JSON.stringify({ to, messages: [{ type: "text", text }] }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subject: `📇 ${s.is_test ? "【測試】" : ""}電子名片新表單：${f.name}（${f.org}）`, html }),
     });
     if (push.ok) sent++;
     else {
       failed++;
-      console.error("line push failed", s.id, push.status, await push.text());
+      console.error("notify webhook failed", s.id, push.status, await push.text());
       await mark(null, "");
     }
   }
