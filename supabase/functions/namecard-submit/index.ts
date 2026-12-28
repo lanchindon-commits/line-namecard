@@ -1,4 +1,4 @@
-// 電子名片客戶表單：LIFF 送出 → 驗證 LINE 登入 → 存照片 → 產生未公開的名片草稿 → 寫入收件表
+// 電子名片客戶表單：LIFF 送出 → 驗證 LINE 登入 → 存照片 → 產生未公開的名片草稿 → 寫入收件表 → 用官方帳號 LINE 通知 LAN
 const LIFF_CHANNEL_ID = "2013360912";
 const LIFF_URL = "https://liff.line.me/2013360912-qxw0LPjh";
 const ALLOWED_ORIGIN = "https://lanchindon-commits.github.io";
@@ -8,6 +8,8 @@ const MAX_PHOTO_BYTES = 1_500_000;
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const LINE_TOKEN = Deno.env.get("LINE_CHANNEL_ACCESS_TOKEN") ?? "";
+const BASE_PRICE = 3000, ADDON_PRICE = 500; // 和 form.html 一致
 const db = { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY };
 
 const cors = {
@@ -37,6 +39,8 @@ const ADDONS: Record<string, { label: string; button: string; ask: string }> = {
   hobby: { label: "興趣或社團", button: "💬 跟我聊聊", ask: "您好，我想了解" },
   promo: { label: "活動優惠", button: "🎁 詢問優惠", ask: "您好，我想詢問活動優惠" },
 };
+
+const count = (v: string, unit: string) => /^\d+$/.test(v) ? `${Number(v).toLocaleString("en-US")} ${unit}` : v;
 
 function parseForm(b: Obj) {
   const services = (Array.isArray(b.services) ? b.services : []).slice(0, 5)
@@ -120,8 +124,8 @@ function buildCard(f: Form, img: Record<string, string>, id: string) {
   if (f.tagline) profile.tagline = f.tagline;
 
   const stats: string[][] = [];
-  if (f.why.years) stats.push([/^\d+$/.test(f.why.years) ? f.why.years + " 年" : f.why.years, "相關經驗"]);
-  if (f.why.clients) stats.push([/^\d+$/.test(f.why.clients) ? f.why.clients + " 位" : f.why.clients, "服務客戶"]);
+  if (f.why.years) stats.push([count(f.why.years, "年"), "相關經驗"]);
+  if (f.why.clients) stats.push([count(f.why.clients, "位"), "服務客戶"]);
   const lines: string[] = [];
   if (f.why.licenses) lines.push("證照：" + f.why.licenses);
   if (f.why.other) lines.push(f.why.other);
@@ -169,6 +173,58 @@ function buildCard(f: Form, img: Record<string, string>, id: string) {
   };
 }
 
+async function readValue(table: string, column: string, key: string): Promise<string> {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=value&${column}=eq.${key}`, { headers: db });
+  return r.ok ? (await r.json())[0]?.value ?? "" : "";
+}
+
+// 通知所有還沒通知過的收件；上次傳失敗的會在下一次一起補傳
+async function notifyPending() {
+  const to = await readValue("app_settings", "key", "namecard_notify_to");
+  if (!LINE_TOKEN || !to) return { sent: 0, failed: 0, error: "not_configured" };
+  const table = `${SUPABASE_URL}/rest/v1/namecard_submissions`;
+  const r = await fetch(`${table}?select=id,form,is_test&notified_at=is.null&order=created_at&limit=10`, { headers: db });
+  if (!r.ok) return { sent: 0, failed: 0, error: "read_failed" };
+  let sent = 0, failed = 0;
+  for (const s of await r.json() as { id: string; form: Form; is_test: boolean }[]) {
+    // 先標記再傳，避免兩個人同時送出時重複通知
+    const mark = (value: string | null, filter: string) => fetch(`${table}?id=eq.${s.id}${filter}`, {
+      method: "PATCH",
+      headers: { ...db, "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({ notified_at: value }),
+    });
+    const claim = await mark(new Date().toISOString(), "&notified_at=is.null");
+    if (!claim.ok || !(await claim.json()).length) continue;
+    const f = s.form;
+    const extra = f.addons.map((a) => ADDONS[a.type].label);
+    const text = [
+      `📇 ${s.is_test ? "【測試】" : ""}有人填好電子名片資料了`,
+      "",
+      `姓名：${f.name}`,
+      `單位：${f.org} ${f.title}`,
+      `行業：${f.industry}`,
+      `電話：${f.phone}`,
+      `加購：${extra.length ? extra.join("、") : "無"}`,
+      ...(f.note ? [`其他需求：${f.note}`] : []),
+      `預估費用：${(BASE_PRICE + extra.length * ADDON_PRICE).toLocaleString("en-US")} 元`,
+      "",
+      `確認收款後，跟 Claude 說「製作 ${f.name} 的名片」。`,
+    ].join("\n");
+    const push = await fetch("https://api.line.me/v2/bot/message/push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + LINE_TOKEN },
+      body: JSON.stringify({ to, messages: [{ type: "text", text }] }),
+    });
+    if (push.ok) sent++;
+    else {
+      failed++;
+      console.error("line push failed", s.id, push.status, await push.text());
+      await mark(null, "");
+    }
+  }
+  return { sent, failed };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -179,6 +235,13 @@ Deno.serve(async (req: Request) => {
     body = obj(await req.json());
   } catch {
     return json({ error: "bad_json" }, 400);
+  }
+
+  // 內部用：補傳通知，金鑰在 app_secrets
+  const notifyKey = str(body.notify_key, 100);
+  if (notifyKey) {
+    if (notifyKey !== await readValue("app_secrets", "name", "namecard_notify_key")) return json({ error: "forbidden" }, 403);
+    return json(await notifyPending());
   }
 
   // 1) 驗證 LINE 登入
@@ -255,6 +318,13 @@ Deno.serve(async (req: Request) => {
   });
   // 收件已存，草稿失敗可以之後補做，不讓客戶重填
   if (!card.ok) console.error("draft insert failed", submissionId, card.status, await card.text());
+
+  // 6) 通知失敗不影響客戶送出
+  try {
+    await notifyPending();
+  } catch (e) {
+    console.error("notify failed", e);
+  }
 
   return json({ ok: true });
 });

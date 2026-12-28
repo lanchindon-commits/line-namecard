@@ -8,3 +8,4 @@ LIFF + shareTargetPicker，用個人 LINE 傳出多頁 Flex 名片。
 - `form.html`：客戶資料表，網址 `https://liff.line.me/2013360912-qxw0LPjh/form.html`
 - `supabase/functions/namecard-submit`：表單後端，照片存 `namecard-photos`，收件存 `namecard_submissions`，並產生 `active=false` 的草稿。改完要另外部署到 Supabase
 - 開放給客戶前，把 `form.html` 和 `namecard-submit` 的 `TEST_MODE` 都改成 `false`
+- 有人送出時，用金旺昇官方帳號（`LINE_CHANNEL_ACCESS_TOKEN`）傳 LINE 通知，收件人的 userId 在 `app_settings` 的 `namecard_notify_to`
