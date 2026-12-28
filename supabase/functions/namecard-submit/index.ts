@@ -2,7 +2,7 @@
 const LIFF_CHANNEL_ID = "2013360912";
 const LIFF_URL = "https://liff.line.me/2013360912-qxw0LPjh";
 const ALLOWED_ORIGIN = "https://lanchindon-commits.github.io";
-const TEST_MODE = true; // 正式開放給客戶時改成 false，form.html 的 TEST_MODE 要一起改
+const TEST_MODE = false; // 要測試時改成 true，form.html 的 TEST_MODE 要一起改
 const MAX_PER_DAY = 5;
 const MAX_PHOTO_BYTES = 1_500_000;
 
