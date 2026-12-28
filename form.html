@@ -22,7 +22,7 @@
   textarea{min-height:76px;resize:vertical}
   input[type=file]{width:100%;font-size:15px}
   .svc{display:grid;gap:6px;border-top:1px solid #e6e9ef;padding-top:12px;margin-top:12px}
-  .thumb{display:none;width:120px;height:120px;object-fit:cover;border-radius:10px;margin-top:8px}
+  .thumb{display:none;width:240px;height:240px;object-fit:cover;border-radius:10px;margin-top:8px}
   .colors{display:flex;gap:10px;flex-wrap:wrap}
   .colors label{width:44px;height:44px;border-radius:50%;cursor:pointer;position:relative}
   .colors input{position:absolute;opacity:0;inset:0;width:100%;height:100%}
@@ -63,7 +63,7 @@
         <select id="industry"><option value="">請選擇</option><option>保險</option><option>金融投資</option><option>醫療保健</option><option>房地產</option><option>汽機車</option><option>餐飲</option><option>美容美髮</option><option>零售</option><option>教育</option><option>設計或專業服務</option><option>其他</option></select></div>
       <div class="f"><label class="req" for="phone">聯絡電話</label><input type="tel" id="phone" maxlength="20" placeholder="0912345678" autocomplete="tel"><p class="hint">會放在名片的撥號按鈕上</p></div>
       <div class="f"><label class="req" for="addFriendUrl">LINE 加好友連結</label><input type="url" id="addFriendUrl" maxlength="200" placeholder="https://line.me/ti/p/..."><p class="hint">在 LINE 點「加入好友」→「行動條碼」→「分享連結」，複製後貼到這裡</p></div>
-      <div class="f"><label class="req" for="p_profile">個人照</label><input type="file" id="p_profile" data-photo="profile" accept="image/*"><p class="hint">要清楚、臉完整，會裁成正方形</p><img class="thumb" alt="個人照預覽"></div>
+      <div class="f"><label class="req" for="p_profile">個人照</label><input type="file" id="p_profile" data-photo="profile" accept="image/*"><p class="hint">要清楚、臉完整，名片上會是正方形</p><img class="thumb" alt="個人照預覽"></div>
     </section>
 
     <section>
@@ -160,7 +160,7 @@ function refresh(){
 }
 
 /* 文字暫存在手機，避免切出去複製連結時不見 */
-const textFields = () => [...document.querySelectorAll("#form input[id]:not([type=file]):not(#consent),#form select,#form textarea")];
+const textFields = () => [...document.querySelectorAll("#form input[id]:not([type=file]):not([type=range]):not(#consent),#form select,#form textarea")];
 function saveDraft(){
   const d = {color: document.querySelector("[name=color]:checked").value};
   textFields().forEach(i => d[i.id] = i.type === "checkbox" ? i.checked : i.value);
@@ -179,29 +179,48 @@ $("form").addEventListener("input", ev => {
   saveDraft(); refresh();
 });
 
-/* 照片縮到長邊 1200，轉成 JPEG，透明底補白 */
-async function shrink(file){
-  const url = URL.createObjectURL(file);
-  try {
-    const im = new Image(); im.src = url; await im.decode();
-    const r = Math.min(1, 1200/Math.max(im.naturalWidth, im.naturalHeight));
-    const c = document.createElement("canvas");
-    c.width = Math.round(im.naturalWidth*r); c.height = Math.round(im.naturalHeight*r);
-    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height);
-    return c.toDataURL("image/jpeg", .85);
-  } finally { URL.revokeObjectURL(url); }
+/* 名片上的照片是正方形：預覽就是成品的範圍，用滑桿移動；logo 不裁。送出時才轉成 JPEG，透明底補白 */
+document.querySelectorAll("[data-photo]").forEach(inp => {
+  const k = inp.dataset.photo, th = inp.parentNode.querySelector(".thumb");
+  const pos = document.createElement("div");
+  pos.hidden = true;
+  pos.innerHTML = `<label for="c_${k}" class="hint" style="font-weight:normal">拉動調整範圍，框內就是名片上的樣子</label><input type="range" id="c_${k}" min="0" max="100" style="width:100%;max-width:240px;height:32px">`;
+  th.after(pos);
+  const range = pos.querySelector("input");
+  const place = () => { if (photos[k]) { photos[k].pos = range.value/100; th.style.objectPosition = range.value + "% " + range.value + "%"; } };
+  range.addEventListener("input", place);
+  inp.addEventListener("change", async () => {
+    const file = inp.files[0];
+    if (photos[k]) URL.revokeObjectURL(photos[k].im.src);
+    delete photos[k]; th.style.display = "none"; pos.hidden = true; clearErr(inp);
+    if (!file) return;
+    loadingPhotos++; refresh();
+    const im = new Image(); im.src = URL.createObjectURL(file);
+    try {
+      await im.decode();
+      if (inp.files[0] === file) {
+        photos[k] = {im, pos: .5};
+        th.src = im.src; th.style.display = "block";
+        if (k === "logo") th.style.objectFit = "contain";
+        else {
+          pos.hidden = im.naturalWidth === im.naturalHeight;
+          range.value = im.naturalHeight > im.naturalWidth ? 20 : 50; /* 直式照片的臉通常偏上 */
+          place();
+        }
+      }
+    } catch { showErr(inp, "這張照片讀不出來，請換一張 JPG 或 PNG"); }
+    loadingPhotos--; refresh();
+  });
+});
+function toJpeg({im, pos}, square){
+  const w = im.naturalWidth, h = im.naturalHeight, side = Math.min(w,h);
+  const sw = square ? side : w, sh = square ? side : h;
+  const r = Math.min(1, 1200/Math.max(sw,sh)), c = document.createElement("canvas");
+  c.width = Math.round(sw*r); c.height = Math.round(sh*r);
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height);
+  x.drawImage(im, (w-sw)*pos, (h-sh)*pos, sw, sh, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", .85);
 }
-document.querySelectorAll("[data-photo]").forEach(inp => inp.addEventListener("change", async () => {
-  const k = inp.dataset.photo, th = inp.parentNode.querySelector(".thumb"), file = inp.files[0];
-  delete photos[k]; th.style.display = "none"; clearErr(inp);
-  if (!file) return;
-  loadingPhotos++; refresh();
-  try {
-    const data = await shrink(file);
-    if (inp.files[0] === file) { photos[k] = data; th.src = data; th.style.display = "block"; }
-  } catch { showErr(inp, "這張照片讀不出來，請換一張 JPG 或 PNG"); }
-  loadingPhotos--; refresh();
-}));
 
 /* 錯誤訊息放在欄位所在的區塊最下面；勾選框放在整個 section 下面 */
 const errBox = el => el.id === "consent" ? el.closest("section") : el.closest("div");
@@ -251,7 +270,7 @@ $("form").addEventListener("submit", async ev => {
     services: [1,2,3,4,5].map(i => ({name: val(`s${i}n`), desc: val(`s${i}d`)})).filter(s => s.name),
     why: Object.fromEntries(["years","clients","licenses","other"].map(k => [k, val(k)])),
     addons: addons.map(k => ({type:k, title:val(`a_${k}_title`), desc:val(`a_${k}_desc`), address:k==="store"?val("a_store_address"):""})),
-    photos: Object.fromEntries(Object.entries(photos).filter(([k]) => k==="profile" || k==="logo" || addons.includes(k))),
+    photos: Object.fromEntries(Object.entries(photos).filter(([k]) => k==="profile" || k==="logo" || addons.includes(k)).map(([k,p]) => [k, toJpeg(p, k !== "logo")])),
     consent: true
   };
   $("send").disabled = true; $("send").textContent = "送出中…"; $("msg").textContent = "";
