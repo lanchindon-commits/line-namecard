@@ -41,6 +41,13 @@ const ADDONS: Record<string, { label: string; button: string; ask: string }> = {
 
 const count = (v: string, unit: string) => /^\d+$/.test(v) ? `${Number(v).toLocaleString("en-US")} ${unit}` : v;
 
+// 年資滿 5 年以下（含 5 年）不放在名片上；看不懂的寫法照原文顯示
+const showYears = (v: string) => {
+  if (/^[半一二兩三四五]年?半?$/.test(v)) return false;
+  const n = parseFloat(v);
+  return v !== "" && (Number.isNaN(n) || n > 5);
+};
+
 function parseForm(b: Obj) {
   const services = (Array.isArray(b.services) ? b.services : []).slice(0, 5)
     .map((s) => ({ name: str(obj(s).name, 20), desc: str(obj(s).desc, 40) }))
@@ -123,11 +130,13 @@ function buildCard(f: Form, img: Record<string, string>, id: string) {
   if (f.tagline) profile.tagline = f.tagline;
 
   const stats: string[][] = [];
-  if (f.why.years) stats.push([count(f.why.years, "年"), "相關經驗"]);
+  if (showYears(f.why.years)) stats.push([count(f.why.years, "年"), "相關經驗"]);
   if (f.why.clients) stats.push([count(f.why.clients, "位"), "服務客戶"]);
   const lines: string[] = [];
   if (f.why.licenses) lines.push("證照：" + f.why.licenses);
   if (f.why.other) lines.push(f.why.other);
+  // 只填了年資又不顯示時，補一句，避免整頁空白（LINE 不接受空的內容）
+  if (!stats.length && !lines.length) lines.push("先聽您的需求，再給建議。");
 
   const addonPages = f.addons.map((a) => {
     const def = ADDONS[a.type];
