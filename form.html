@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>電子名片資料表</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:#f3f5f8;margin:0;padding:16px 16px 40px;color:#1f2a44;line-height:1.5}
+  main{max-width:520px;margin:0 auto}
+  h1{font-size:22px;margin:4px 0}
+  h2{font-size:18px;margin:0 0 4px}
+  .hint{color:#5d6679;font-size:14px;margin:0 0 10px}
+  .test{background:#fff3cd;color:#6b4e00;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+  section{background:#fff;border-radius:14px;padding:16px;margin:14px 0}
+  .f{margin:14px 0 0}
+  .f>label,.lb{display:block;font-weight:bold;font-size:15px;margin-bottom:4px}
+  .req::after{content:"必填";color:#c62828;font-size:12px;margin-left:6px}
+  input[type=text],input[type=tel],input[type=url],select,textarea{width:100%;padding:11px;font-size:16px;font-family:inherit;color:inherit;border:1px solid #b9c0cc;border-radius:8px;background:#fff}
+  textarea{min-height:76px;resize:vertical}
+  input[type=file]{width:100%;font-size:15px}
+  .svc{display:grid;gap:6px;border-top:1px solid #e6e9ef;padding-top:12px;margin-top:12px}
+  .thumb{display:none;width:120px;height:120px;object-fit:cover;border-radius:10px;margin-top:8px}
+  .colors{display:flex;gap:10px;flex-wrap:wrap}
+  .colors label{width:44px;height:44px;border-radius:50%;cursor:pointer;position:relative}
+  .colors input{position:absolute;opacity:0;inset:0;width:100%;height:100%}
+  .colors label:has(input:checked){outline:3px solid #06C755;outline-offset:2px}
+  .colors label:has(input:focus-visible){outline:3px solid #1f2a44;outline-offset:2px}
+  .check{display:flex;gap:10px;align-items:flex-start;font-size:16px;padding:8px 0;cursor:pointer}
+  .check input{width:22px;height:22px;flex:none;margin:1px 0 0}
+  .addon{border-top:1px solid #e6e9ef}
+  .detail{padding:0 0 14px 32px}
+  .err{color:#c62828;font-size:14px;margin:6px 0 0}
+  .bad{border-color:#c62828!important}
+  ul{margin:6px 0;padding-left:20px;font-size:14px;color:#414a5e}
+  button{width:100%;padding:16px;font-size:18px;font-weight:bold;border:0;border-radius:12px;background:#06803a;color:#fff}
+  button:disabled{background:#9aa3b2}
+  #msg{text-align:center;margin-top:12px;font-size:15px;min-height:22px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="test" id="test" hidden>這是測試版，送出的資料會標記為測試。</div>
+  <div id="done" hidden>
+    <section style="text-align:center">
+      <h1>資料已送出 ✅</h1>
+      <p>我們收到您的資料了。確認付款後開始製作，草稿完成會再請您確認。</p>
+    </section>
+  </div>
+  <form id="form" novalidate>
+    <h1>電子名片資料表</h1>
+    <p class="hint">填好後，我們會幫您寫文案、排版。打的字會暫存在這支手機，照片要在送出前選好。</p>
+
+    <section>
+      <h2>基本資料</h2>
+      <div class="f"><label class="req" for="name">姓名</label><input type="text" id="name" maxlength="20" autocomplete="name"></div>
+      <div class="f"><label class="req" for="org">公司或單位</label><input type="text" id="org" maxlength="40" autocomplete="organization"></div>
+      <div class="f"><label class="req" for="title">職稱</label><input type="text" id="title" maxlength="30"></div>
+      <div class="f"><label class="req" for="industry">行業</label>
+        <select id="industry"><option value="">請選擇</option><option>保險</option><option>金融投資</option><option>醫療保健</option><option>房地產</option><option>汽機車</option><option>餐飲</option><option>美容美髮</option><option>零售</option><option>教育</option><option>設計或專業服務</option><option>其他</option></select></div>
+      <div class="f"><label class="req" for="phone">聯絡電話</label><input type="tel" id="phone" maxlength="20" placeholder="0912345678" autocomplete="tel"><p class="hint">會放在名片的撥號按鈕上</p></div>
+      <div class="f"><label class="req" for="addFriendUrl">LINE 加好友連結</label><input type="url" id="addFriendUrl" maxlength="200" placeholder="https://line.me/ti/p/..."><p class="hint">在 LINE 點「加入好友」→「行動條碼」→「分享連結」，複製後貼到這裡</p></div>
+      <div class="f"><label class="req" for="p_profile">個人照</label><input type="file" id="p_profile" data-photo="profile" accept="image/*"><p class="hint">要清楚、臉完整，會裁成正方形</p><img class="thumb" alt="個人照預覽"></div>
+    </section>
+
+    <section>
+      <h2>服務或商品</h2>
+      <p class="hint">請填 3 到 5 項，說明可以不填，我們會幫您潤飾</p>
+      <div id="services"></div>
+    </section>
+
+    <section id="why">
+      <h2 class="req">為什麼找您</h2>
+      <p class="hint">至少填一項，請填真實資料</p>
+      <div class="f"><label for="years">從業年資（年）</label><input type="text" id="years" maxlength="10" inputmode="numeric"></div>
+      <div class="f"><label for="clients">服務過的客戶數</label><input type="text" id="clients" maxlength="20" placeholder="例如 100"></div>
+      <div class="f"><label for="licenses">證照或得獎</label><input type="text" id="licenses" maxlength="100"></div>
+      <div class="f"><label for="other">其他優勢</label><input type="text" id="other" maxlength="80" placeholder="例如 假日也能服務"></div>
+    </section>
+
+    <section>
+      <h2>風格</h2>
+      <p class="hint">選填，沒填就由我們搭配</p>
+      <div class="f"><label for="tagline">一句話介紹</label><input type="text" id="tagline" maxlength="40"></div>
+      <div class="f"><span class="lb" id="colorLb">主色</span><div class="colors" id="colors" role="radiogroup" aria-labelledby="colorLb"></div></div>
+      <div class="f"><label for="p_logo">公司 logo</label><input type="file" id="p_logo" data-photo="logo" accept="image/*"><img class="thumb" alt="logo 預覽"></div>
+    </section>
+
+    <section>
+      <h2>加購頁面</h2>
+      <p class="hint">選填，每頁 500 元</p>
+      <div id="addons"></div>
+      <div class="f"><label for="note">其他需求</label><textarea id="note" maxlength="300"></textarea><p class="hint">選單以外的需求會另外報價</p></div>
+    </section>
+
+    <section>
+      <h2>費用與說明</h2>
+      <p id="price" style="font-size:18px;font-weight:bold;margin:8px 0" aria-live="polite"></p>
+      <ul>
+        <li>含固定 4 頁和第一年年費，第二年起每年 1,200 元。</li>
+        <li>收到款項才開始製作，上線前可以修改 2 次。</li>
+        <li>停用後，已經傳出去的卡片收不回來，上面的撥號按鈕仍然能按。</li>
+        <li>停用後資料保留 90 天，之後刪除。</li>
+        <li>不承接博弈、非法借貸和成人類名片。</li>
+      </ul>
+      <label class="check"><input type="checkbox" id="consent"><span class="req">內容和 logo 已取得公司同意，資料屬實，並同意將以上資料用於製作和公開這張名片</span></label>
+    </section>
+
+    <button id="send" type="submit" disabled>載入中…</button>
+    <div id="msg" role="status"></div>
+  </form>
+</main>
+
+<script>
+/* ================== 設定 ================== */
+const LIFF_ID = "2013360912-qxw0LPjh";
+const API = "https://hxzdmosganinyhtrswlj.supabase.co/functions/v1/namecard-submit";
+const TEST_MODE = true; /* 正式開放時改成 false，namecard-submit 的 TEST_MODE 要一起改 */
+const BASE_PRICE = 3000, ADDON_PRICE = 500;
+const COLORS = [["#1F3A68","深藍"],["#0F6B5C","墨綠"],["#8C2F39","酒紅"],["#B4531A","橘棕"],["#5B3E8C","紫色"],["#333333","黑色"]];
+const ADDONS = [
+  ["works","作品或商品照","例如 熱銷商品、施工案例"],
+  ["store","門市資訊","例如 台中門市"],
+  ["second","第二事業","例如 美髮材料"],
+  ["hobby","興趣或社團","例如 匹克球裁判"],
+  ["promo","活動優惠","例如 新客戶優惠"]
+];
+/* ========================================== */
+const DRAFT_KEY = "namecard-form";
+const $ = id => document.getElementById(id);
+const val = id => $(id).value.trim();
+const photos = {};
+let loadingPhotos = 0, ready = false;
+
+$("test").hidden = !TEST_MODE;
+$("services").innerHTML = [1,2,3,4,5].map(i => `<div class="svc">
+  <label class="lb ${i<=3?"req":""}" for="s${i}n">第 ${i} 項</label>
+  <input type="text" id="s${i}n" maxlength="20" placeholder="名稱">
+  <input type="text" id="s${i}d" maxlength="40" placeholder="一句說明" aria-label="第 ${i} 項說明"></div>`).join("");
+$("colors").innerHTML = COLORS.map(([c,n],i) => `<label style="background:${c}" title="${n}"><input type="radio" name="color" value="${c}" aria-label="${n}" ${i?"":"checked"}></label>`).join("");
+$("addons").innerHTML = ADDONS.map(([k,n,ph]) => `<div class="addon">
+  <label class="check"><input type="checkbox" id="a_${k}" data-addon="${k}"><span>${n}</span></label>
+  <div class="detail" id="d_${k}" hidden>
+    <div class="f"><label class="req" for="a_${k}_title">標題</label><input type="text" id="a_${k}_title" maxlength="20" placeholder="${ph}"></div>
+    ${k==="store" ? `<div class="f"><label class="req" for="a_store_address">地址</label><input type="text" id="a_store_address" maxlength="100"></div>` : ""}
+    <div class="f"><label for="a_${k}_desc">${k==="store" ? "營業時間或說明" : "說明"}</label><input type="text" id="a_${k}_desc" maxlength="80"></div>
+    <div class="f"><label class="${k==="store"?"":"req"}" for="p_${k}">照片</label><input type="file" id="p_${k}" data-photo="${k}" accept="image/*"><img class="thumb" alt="${n}預覽"></div>
+  </div></div>`).join("");
+
+const chosen = () => ADDONS.map(a => a[0]).filter(k => $("a_"+k).checked);
+function refresh(){
+  ADDONS.forEach(([k]) => $("d_"+k).hidden = !$("a_"+k).checked);
+  const n = chosen().length;
+  $("price").textContent = "預估費用 " + (BASE_PRICE + n*ADDON_PRICE).toLocaleString() + " 元" + (n ? `（含加購 ${n} 頁）` : "");
+  $("send").disabled = !ready || loadingPhotos > 0;
+  if (ready) $("send").textContent = loadingPhotos ? "照片處理中…" : "送出資料";
+}
+
+/* 文字暫存在手機，避免切出去複製連結時不見 */
+const textFields = () => [...document.querySelectorAll("#form input[id]:not([type=file]):not(#consent),#form select,#form textarea")];
+function saveDraft(){
+  const d = {color: document.querySelector("[name=color]:checked").value};
+  textFields().forEach(i => d[i.id] = i.type === "checkbox" ? i.checked : i.value);
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch {}
+}
+function loadDraft(){
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+    textFields().forEach(i => { if (i.id in d) i.type === "checkbox" ? i.checked = d[i.id] : i.value = d[i.id]; });
+    document.querySelectorAll("[name=color]").forEach(r => { if (r.value === d.color) r.checked = true; });
+  } catch {}
+}
+loadDraft(); refresh();
+$("form").addEventListener("input", ev => {
+  clearErr(ev.target.closest("#why") ? $("years") : ev.target);
+  saveDraft(); refresh();
+});
+
+/* 照片縮到長邊 1200，轉成 JPEG，透明底補白 */
+async function shrink(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    const r = Math.min(1, 1200/Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(im.naturalWidth*r); c.height = Math.round(im.naturalHeight*r);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height);
+    return c.toDataURL("image/jpeg", .85);
+  } finally { URL.revokeObjectURL(url); }
+}
+document.querySelectorAll("[data-photo]").forEach(inp => inp.addEventListener("change", async () => {
+  const k = inp.dataset.photo, th = inp.parentNode.querySelector(".thumb"), file = inp.files[0];
+  delete photos[k]; th.style.display = "none"; clearErr(inp);
+  if (!file) return;
+  loadingPhotos++; refresh();
+  try {
+    const data = await shrink(file);
+    if (inp.files[0] === file) { photos[k] = data; th.src = data; th.style.display = "block"; }
+  } catch { showErr(inp, "這張照片讀不出來，請換一張 JPG 或 PNG"); }
+  loadingPhotos--; refresh();
+}));
+
+/* 錯誤訊息放在欄位所在的區塊最下面；勾選框放在整個 section 下面 */
+const errBox = el => el.id === "consent" ? el.closest("section") : el.closest("div");
+function clearErr(el){ el.classList.remove("bad"); el.removeAttribute("aria-invalid"); const e = errBox(el) && errBox(el).querySelector(":scope > .err"); if (e) e.remove(); }
+function showErr(el, text){
+  clearErr(el); el.classList.add("bad"); el.setAttribute("aria-invalid","true");
+  const p = document.createElement("p"); p.className = "err"; p.textContent = text;
+  errBox(el).appendChild(p);
+}
+function validate(){
+  document.querySelectorAll(".err").forEach(e => e.remove());
+  document.querySelectorAll(".bad").forEach(e => { e.classList.remove("bad"); e.removeAttribute("aria-invalid"); });
+  const errs = [], need = (ok, el, t) => { if (!ok) { showErr(el, t); errs.push(el); } };
+  need(val("name"), $("name"), "請填姓名");
+  need(val("org"), $("org"), "請填公司或單位");
+  need(val("title"), $("title"), "請填職稱");
+  need(val("industry"), $("industry"), "請選擇行業");
+  need(/^0\d{8,9}$/.test(val("phone").replace(/[\s-]/g,"")), $("phone"), "請填正確的電話，例如 0912345678");
+  need(/^https:\/\/(line\.me|lin\.ee)\/\S+$/.test(val("addFriendUrl")), $("addFriendUrl"), "請貼上 https://line.me/ 開頭的連結");
+  need(photos.profile, $("p_profile"), "請選一張個人照");
+  [1,2,3].forEach(i => need(val(`s${i}n`), $(`s${i}n`), "請填名稱"));
+  [4,5].forEach(i => need(val(`s${i}n`) || !val(`s${i}d`), $(`s${i}n`), "請填名稱"));
+  need(["years","clients","licenses","other"].some(val), $("years"), "這一區至少填一項");
+  chosen().forEach(k => {
+    need(val(`a_${k}_title`), $(`a_${k}_title`), "請填標題");
+    if (k === "store") need(val("a_store_address"), $("a_store_address"), "請填地址");
+    else need(photos[k], $("p_"+k), "請選一張照片");
+  });
+  need($("consent").checked, $("consent"), "請勾選同意才能送出");
+  return errs;
+}
+
+const ERRORS = {
+  too_many: "今天送出的次數太多了，請明天再試",
+  too_large: "照片太大了，請減少照片或換小一點的檔案",
+  save_failed: "系統暫時存不進去，請稍後再試一次"
+};
+$("form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const errs = validate();
+  if (errs.length) { $("msg").textContent = `還有 ${errs.length} 個地方要補`; errs[0].scrollIntoView({block:"center"}); errs[0].focus({preventScroll:true}); return; }
+  const addons = chosen();
+  const body = {
+    access_token: liff.getAccessToken(),
+    ...Object.fromEntries(["name","org","title","industry","phone","addFriendUrl","tagline","note"].map(k => [k, val(k)])),
+    color: document.querySelector("[name=color]:checked").value,
+    services: [1,2,3,4,5].map(i => ({name: val(`s${i}n`), desc: val(`s${i}d`)})).filter(s => s.name),
+    why: Object.fromEntries(["years","clients","licenses","other"].map(k => [k, val(k)])),
+    addons: addons.map(k => ({type:k, title:val(`a_${k}_title`), desc:val(`a_${k}_desc`), address:k==="store"?val("a_store_address"):""})),
+    photos: Object.fromEntries(Object.entries(photos).filter(([k]) => k==="profile" || k==="logo" || addons.includes(k))),
+    consent: true
+  };
+  $("send").disabled = true; $("send").textContent = "送出中…"; $("msg").textContent = "";
+  try {
+    const r = await fetch(API, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) throw new Error("LINE 登入已過期，請關掉這頁再重新打開，文字都還在");
+    if (!r.ok || !j.ok) throw new Error(ERRORS[j.error] || "有資料不符合格式，請檢查後再送出");
+    try { localStorage.removeItem(DRAFT_KEY); } catch {}
+    $("form").hidden = true; $("done").hidden = false; scrollTo(0,0);
+  } catch (e) {
+    $("msg").textContent = e instanceof TypeError ? "網路不穩，沒有送出，請再試一次" : e.message;
+    refresh();
+  }
+});
+
+liff.init({liffId: LIFF_ID}).then(() => {
+  if (!liff.isLoggedIn()) { liff.login({redirectUri: location.href}); return; }
+  ready = true; refresh();
+}).catch(e => { $("send").textContent = "載入失敗"; $("msg").textContent = "請在 LINE 裡重新打開這個連結（" + e.message + "）"; });
+</script>
+</body>
+</html>
