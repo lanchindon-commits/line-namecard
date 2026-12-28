@@ -1,4 +1,4 @@
-// 電子名片客戶表單：LIFF 送出 → 驗證 LINE 登入 → 存照片 → 產生未公開的名片草稿 → 寫入收件表 → 透過 Make 寄 Email 通知 LAN
+// 電子名片客戶表單：LIFF 送出 → 驗證 LINE 登入 → 存照片 → 產生未公開的名片草稿 → 寫入收件表 → 透過 Make 通知 LAN
 const LIFF_CHANNEL_ID = "2013360912";
 const LIFF_URL = "https://liff.line.me/2013360912-qxw0LPjh";
 const ALLOWED_ORIGIN = "https://lanchindon-commits.github.io";
