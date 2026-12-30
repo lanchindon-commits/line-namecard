@@ -55,7 +55,7 @@ const PAGE = {
     return {type:"bubble",size:"mega",
       hero:{type:"image",url:p.image,size:"full",aspectRatio:p.ratio||"3:4",aspectMode:"cover"},
       body:{type:"box",layout:"vertical",spacing:"sm",contents:compact([
-        txt(p.name,{weight:"bold",size:"xxl",color}),
+        txt(p.name,{weight:"bold",size:"xxl",color:p.nameColor||color}),
         txt(p.title,{size:"md",color:"#555555"}),
         txt(p.org,{size:"sm",color:"#888888"}),
         p.tagline ? {type:"separator",margin:"md"} : null,
